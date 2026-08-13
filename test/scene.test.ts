@@ -114,6 +114,67 @@ describe('buildSvg', () => {
     const svg = buildSvg(opts(), 'x', 2)
     expect(svg).toContain('width="400" height="400"')
   })
+
+  it('escapes a background color so it cannot inject markup', () => {
+    const svg = buildSvg(
+      opts({ backgroundColor: 'red"/><script>alert(1)</script><rect fill="' }),
+      '',
+      1
+    )
+    expect(svg).not.toContain('<script>')
+    expect(svg).toContain('&lt;script&gt;')
+  })
+
+  it('gives every svg its own clip-path id', () => {
+    const a = buildSvg(opts(), 'x', 1)
+    const b = buildSvg(opts(), 'x', 1)
+    const idOf = (svg: string) => svg.match(/clipPath id="([^"]+)"/)![1]
+    expect(idOf(a)).not.toBe(idOf(b))
+    // ...and each <g> references its own clip path, not a shared one.
+    expect(a).toContain(`clip-path="url(#${idOf(a)})"`)
+    expect(b).toContain(`clip-path="url(#${idOf(b)})"`)
+  })
+})
+
+/**
+ * The library's core promise is that the exported PNG and the exported SVG show
+ * the same crop. Both are derived from the same `SceneOptions`, but through two
+ * independent code paths, so this pins the two transforms to each other.
+ */
+describe('canvas / svg transform parity', () => {
+  it('places the image identically in both outputs', () => {
+    const scene = opts({
+      transform: { rotation: 30, scale: 1.5, offsetX: 20, offsetY: -12 },
+    })
+    const scale = 2
+
+    const ctx = mockCtx()
+    drawScene(ctx, scene, scale)
+    const [tx, ty] = (ctx.translate as unknown as { mock: { calls: number[][] } })
+      .mock.calls[0]
+    const [radians] = (ctx.rotate as unknown as { mock: { calls: number[][] } })
+      .mock.calls[0]
+    const [sx] = (ctx.scale as unknown as { mock: { calls: number[][] } }).mock
+      .calls[0]
+    const [, dx, dy, dw, dh] = (
+      ctx.drawImage as unknown as { mock: { calls: number[][] } }
+    ).mock.calls[0]
+
+    const svg = buildSvg(scene, 'data:image/png;base64,AAA', scale)
+    const t = svg.match(
+      /transform="translate\((-?[\d.]+) (-?[\d.]+)\) rotate\((-?[\d.]+)\) scale\((-?[\d.]+)\) translate\((-?[\d.]+) (-?[\d.]+)\)"/
+    )!
+    const size = svg.match(/<image[^>]*width="(-?[\d.]+)" height="(-?[\d.]+)"/)!
+
+    expect(Number(t[1])).toBeCloseTo(tx, 2) // centre x
+    expect(Number(t[2])).toBeCloseTo(ty, 2) // centre y
+    expect((Number(t[3]) * Math.PI) / 180).toBeCloseTo(radians, 6) // rotation
+    expect(Number(t[4])).toBeCloseTo(sx, 6) // zoom
+    expect(Number(t[5])).toBeCloseTo(dx, 2) // top-left offset x
+    expect(Number(t[6])).toBeCloseTo(dy, 2) // top-left offset y
+    expect(Number(size[1])).toBeCloseTo(dw, 2) // drawn width
+    expect(Number(size[2])).toBeCloseTo(dh, 2) // drawn height
+  })
 })
 
 describe('exportScene', () => {
@@ -152,5 +213,11 @@ describe('exportScene', () => {
       () => canvas as unknown as HTMLElement
     )
     await expect(exportScene(opts(), 1)).rejects.toThrow()
+  })
+
+  it('rejects instead of exporting a blank image for an unclosed mask', async () => {
+    await expect(
+      exportScene(opts({ points: [{ x: 0, y: 0 }, { x: 5, y: 5 }] }), 1)
+    ).rejects.toThrow(/at least 3 points/)
   })
 })
