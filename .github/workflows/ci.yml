@@ -19,3 +19,28 @@ jobs:
       - run: npm run lint
       - run: npm test
       - run: npm run build
+
+  # The package advertises React 18 and 19 support, so test against both.
+  react-versions:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        react: [18, 19]
+    name: react ${{ matrix.react }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - name: Install React ${{ matrix.react }}
+        run: |
+          npm install --no-save --ignore-scripts \
+            react@${{ matrix.react }} \
+            react-dom@${{ matrix.react }} \
+            @types/react@${{ matrix.react }} \
+            @types/react-dom@${{ matrix.react }}
+      - run: npm run typecheck
+      - run: npm test
