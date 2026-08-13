@@ -32,6 +32,12 @@ export interface BaseEditorProps extends StyleProps {
   onExport?: (result: ExportResult) => void
   /** Called whenever the mask or adjustments change. */
   onChange?: (state: EditorState) => void
+  /**
+   * Called when a toolbar export/download fails (for example a cross-origin
+   * image that taints the canvas). Without a handler the error is logged.
+   * The imperative `export()`/`download()` methods reject either way.
+   */
+  onError?: (error: Error) => void
   className?: string
   style?: React.CSSProperties
 }

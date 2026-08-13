@@ -30,6 +30,7 @@ export const PolygonEditor = forwardRef<
     backgroundColor,
     onChange,
     onExport,
+    onError,
     className,
     style,
     theme,
@@ -48,6 +49,7 @@ export const PolygonEditor = forwardRef<
     backgroundColor,
     onChange,
     onExport,
+    onError,
     initialMode: 'polygon',
     initialShape: 'circle',
   })

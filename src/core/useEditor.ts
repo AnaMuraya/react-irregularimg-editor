@@ -51,6 +51,7 @@ export interface UseEditorOptions {
   backgroundColor?: string
   onChange?: (state: EditorState) => void
   onExport?: (result: ExportResult) => void
+  onError?: (error: Error) => void
 }
 
 /**
@@ -70,6 +71,7 @@ export function useEditor(opts: UseEditorOptions) {
     backgroundColor,
     onChange,
     onExport,
+    onError,
   } = opts
 
   const [mode, setModeState] = useState<EditMode>(initialMode)
@@ -89,6 +91,28 @@ export function useEditor(opts: UseEditorOptions) {
     () => ({ img, points, transform, vw: width, vh: height, backgroundColor }),
     [img, points, transform, width, height, backgroundColor]
   )
+
+  // Callbacks are read through refs so an inline arrow function (the usual way
+  // they are passed) never re-triggers the notify effect or re-creates the
+  // export callbacks. Without this, `onChange={(s) => setState(s)}` renders in
+  // an infinite loop. This effect has no dependency array on purpose: it must
+  // refresh on every render, and it is declared first so the effects below
+  // always see the current callbacks.
+  const onChangeRef = useRef(onChange)
+  const onExportRef = useRef(onExport)
+  const onErrorRef = useRef(onError)
+  useEffect(() => {
+    onChangeRef.current = onChange
+    onExportRef.current = onExport
+    onErrorRef.current = onError
+  })
+
+  /** Route an export/download failure to `onError`, or to the console. */
+  const notifyError = useCallback((err: unknown) => {
+    const error = err instanceof Error ? err : new Error(String(err))
+    if (onErrorRef.current) onErrorRef.current(error)
+    else console.error('[react-irregularimg-editor]', error)
+  }, [])
 
   // Load the image.
   useEffect(() => {
@@ -120,10 +144,32 @@ export function useEditor(opts: UseEditorOptions) {
     if (ctx) drawScene(ctx, sceneOpts, dpr, true)
   }, [sceneOpts, width, height])
 
+  // Keep the mask in step with the frame when its size changes (responsive
+  // layouts): preset shapes are regenerated, hand-drawn outlines scale with the
+  // frame. The guard makes the effect a no-op unless the dimensions moved, so
+  // listing `mode`/`shape` as dependencies is harmless.
+  const dims = useRef({ width, height })
+  useEffect(() => {
+    const prev = dims.current
+    if (prev.width === width && prev.height === height) return
+    dims.current = { width, height }
+    if (mode === 'preset') {
+      setPoints(presetPoints(shape, width, height))
+      return
+    }
+    const sx = prev.width ? width / prev.width : 1
+    const sy = prev.height ? height / prev.height : 1
+    setPoints((pts) =>
+      pts.length === 0 ? pts : pts.map((p) => ({ x: p.x * sx, y: p.y * sy }))
+    )
+  }, [width, height, mode, shape])
+
   // Notify listeners of state changes.
   useEffect(() => {
-    if (onChange) onChange({ mode, shape, points, transform })
-  }, [mode, shape, points, transform, onChange])
+    if (onChangeRef.current) {
+      onChangeRef.current({ mode, shape, points, transform })
+    }
+  }, [mode, shape, points, transform])
 
   // --- Pointer plumbing -----------------------------------------------------
   const toLocal = useCallback(
@@ -278,22 +324,33 @@ export function useEditor(opts: UseEditorOptions) {
   const download = useCallback(
     async (filename = 'irregular-image.png') => {
       const result = await runExport()
-      const a = document.createElement('a')
-      a.href = result.dataUrl
-      a.download = filename
-      document.body.appendChild(a)
-      a.click()
-      document.body.removeChild(a)
-      if (onExport) onExport(result)
+      // Prefer an object URL: a multi-megabyte data URL in an href is slow and
+      // hits URL length limits in some browsers. Fall back where unsupported.
+      const canUseObjectUrl =
+        typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function'
+      const href = canUseObjectUrl
+        ? URL.createObjectURL(result.blob)
+        : result.dataUrl
+      try {
+        const a = document.createElement('a')
+        a.href = href
+        a.download = filename
+        document.body.appendChild(a)
+        a.click()
+        document.body.removeChild(a)
+      } finally {
+        if (canUseObjectUrl) URL.revokeObjectURL(href)
+      }
+      if (onExportRef.current) onExportRef.current(result)
     },
-    [runExport, onExport]
+    [runExport]
   )
 
   const exportWithCallback = useCallback(async () => {
     const result = await runExport()
-    if (onExport) onExport(result)
+    if (onExportRef.current) onExportRef.current(result)
     return result
-  }, [runExport, onExport])
+  }, [runExport])
 
   const getState = useCallback(
     (): EditorState => ({ mode, shape, points, transform }),
@@ -311,6 +368,8 @@ export function useEditor(opts: UseEditorOptions) {
     // derived
     outline: pointsToPath(points),
     showHandles: mode === 'polygon' && !moveImage,
+    /** A mask needs at least 3 points before there is anything to export. */
+    canExport: points.length >= 3,
     // refs
     canvasRef,
     overlayRef,
@@ -332,6 +391,7 @@ export function useEditor(opts: UseEditorOptions) {
     runExport: exportWithCallback,
     download,
     getState,
+    notifyError,
   }
 }
 
