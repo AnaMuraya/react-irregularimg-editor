@@ -6,7 +6,39 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
-_Nothing yet._
+### Fixed
+
+- **`onChange` no longer causes an infinite render loop.** It sat in a `useEffect`
+  dependency array, so an inline arrow function — `onChange={(s) => setState(s)}`,
+  the idiomatic way to write it — re-fired the effect on every render and looped
+  until the tab froze. `onChange`, `onExport` and `onError` are now read through
+  refs and are safe to pass inline.
+- **Masks follow a resized frame.** Preset shapes were only generated on mount,
+  so changing `width`/`height` (a responsive layout) left the mask sized for the
+  old frame. Presets are now regenerated and hand-drawn outlines scale with it.
+- **`backgroundColor` is escaped in the exported SVG.** A value containing `"`
+  or `<` could close the attribute and inject markup into the SVG string.
+- **Every exported SVG gets a unique `clipPath` id.** Two exports inlined into
+  the same document previously shared the id `mask`, so the second one silently
+  clipped both.
+- **The default stylesheet re-injects if its `<style>` element is removed** (hot
+  reload, a consumer clearing `<head>`), instead of leaving the editor unstyled.
+
+### Added
+
+- **`onError`** prop: toolbar export/download failures (a tainted cross-origin
+  canvas, for example) are reported instead of becoming an unhandled rejection.
+- CI now runs the test suite against **React 18 and React 19**, matching the
+  documented peer range, plus a **publish workflow** with npm provenance.
+- `engines: node >= 18`.
+
+### Changed
+
+- **Exporting an unclosed mask now fails loudly.** Fewer than 3 points used to
+  produce a silently blank image; `export()`/`download()` reject and the toolbar
+  disables *Export* / *Download PNG* until the outline is closed.
+- Downloads use an object URL rather than a multi-megabyte `data:` URL in the
+  anchor's `href` (falling back where `URL.createObjectURL` is unavailable).
 
 ## [0.2.1] — 2026-07-04
 

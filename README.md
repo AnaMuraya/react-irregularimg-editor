@@ -242,7 +242,8 @@ All editors share these props (`BaseEditorProps`):
 | `showToolbar` | `boolean` | `true` | Render the built-in toolbar. |
 | `downloadName` | `string` | `'irregular-image.png'` | Filename for the Download button. |
 | `onExport` | `(result: ExportResult) => void` | — | Called after an export/download. |
-| `onChange` | `(state: EditorState) => void` | — | Called whenever the mask or adjustments change. |
+| `onChange` | `(state: EditorState) => void` | — | Called whenever the mask or adjustments change. Safe to pass inline. |
+| `onError` | `(error: Error) => void` | — | Called when a toolbar export/download fails. Without it, failures are logged. |
 | `theme` | `'light' \| 'dark'` | `'light'` | Built-in colour theme. |
 | `classNames` | `EditorClassNames` | — | Per-part class name overrides. |
 | `styles` | `EditorStyles` | — | Per-part inline style overrides. |
@@ -254,6 +255,17 @@ Additional props:
 
 - **`IrregularImageEditor`**: `initialMode` (`'preset' \| 'polygon' \| 'freehand'`, default `'preset'`), `initialShape` (default `'circle'`), `shapes` (preset list), `modes` (which modes to expose).
 - **`PresetEditor`**: `shapes` (list to offer, default all), `initialShape`.
+
+### Behaviour worth knowing
+
+- **`width` / `height` may change at runtime.** Preset masks are regenerated for
+  the new frame and hand-drawn outlines scale with it, so the editor works
+  inside a responsive layout.
+- **An export needs a closed mask** — at least 3 points. Until then the toolbar's
+  *Export* and *Download* buttons are disabled, and `export()` / `download()`
+  reject rather than handing back a blank image.
+- **Callbacks can be inline.** `onChange`, `onExport` and `onError` are read
+  through refs, so passing a fresh arrow function each render is fine.
 
 ### `PresetShape`
 
@@ -281,6 +293,10 @@ interface IrregularImageEditorHandle {
   getState: () => EditorState   // { mode, shape, points, transform }
 }
 ```
+
+`export()` and `download()` reject if the mask is not closed (fewer than 3
+points) or if the canvas cannot be read — handle the rejection, or pass
+`onError` to catch the same failures from the built-in toolbar.
 
 ## Building a custom UI (`/core`)
 
