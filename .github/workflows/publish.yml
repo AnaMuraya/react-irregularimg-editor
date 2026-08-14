@@ -1,7 +1,20 @@
 name: Publish
 
 # Publishes to npm when a GitHub release is created, or on demand.
-# Requires an NPM_TOKEN secret (an automation token with publish rights).
+#
+# Authentication is npm "trusted publishing" (OIDC): the workflow proves its
+# identity to npm with a short-lived, workflow-scoped token, so there is no
+# NPM_TOKEN secret to store, leak, or rotate. npm is phasing out the
+# 2FA-bypass tokens that automation used to rely on -- they lose account and
+# package management powers in August 2026, and direct publishing around
+# January 2027 -- and trusted publishing is the recommended replacement.
+#
+# One-time setup on npmjs.com (Package settings -> Trusted publisher):
+#   Publisher    GitHub Actions
+#   Organization AnaMuraya
+#   Repository   react-irregularimg-editor
+#   Workflow     publish.yml
+#   Environment  (leave blank -- this workflow declares none)
 on:
   release:
     types: [published]
@@ -9,7 +22,9 @@ on:
 
 permissions:
   contents: read
-  # Required for npm provenance (a signed link from the tarball to this build).
+  # Lets the runner mint the OIDC token npm exchanges for publish rights.
+  # This is what authenticates the publish AND what signs the provenance
+  # attestation, so it is required, not optional.
   id-token: write
 
 jobs:
@@ -22,6 +37,11 @@ jobs:
           node-version: 22
           cache: npm
           registry-url: https://registry.npmjs.org
+      # Trusted publishing needs npm >= 11.5.1; Node 22 still bundles npm 10.
+      - name: Use an npm that speaks OIDC
+        run: |
+          npm install -g npm@latest
+          npm --version
       - run: npm ci --ignore-scripts
       # Re-run the full gate: a publish is not the place to discover a failure.
       - run: npm run typecheck
@@ -37,6 +57,7 @@ jobs:
             echo "Release tag ($tag) does not match package.json ($pkg)" >&2
             exit 1
           fi
+      # No NODE_AUTH_TOKEN: the npm CLI detects the OIDC environment itself.
+      # Provenance is generated automatically when publishing this way, so
+      # --provenance is not passed.
       - run: npm publish
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}

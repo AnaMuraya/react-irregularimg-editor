@@ -29,7 +29,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **`onError`** prop: toolbar export/download failures (a tainted cross-origin
   canvas, for example) are reported instead of becoming an unhandled rejection.
 - CI now runs the test suite against **React 18 and React 19**, matching the
-  documented peer range, plus a **publish workflow** with npm provenance.
+  documented peer range, plus a **publish workflow** that authenticates with
+  npm via trusted publishing (OIDC) — no long-lived token, and provenance is
+  attested automatically.
 - `engines: node >= 18`.
 
 ### Changed
