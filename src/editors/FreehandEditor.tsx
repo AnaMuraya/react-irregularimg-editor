@@ -30,6 +30,7 @@ export const FreehandEditor = forwardRef<
     backgroundColor,
     onChange,
     onExport,
+    onError,
     className,
     style,
     theme,
@@ -48,6 +49,7 @@ export const FreehandEditor = forwardRef<
     backgroundColor,
     onChange,
     onExport,
+    onError,
     initialMode: 'freehand',
     initialShape: 'circle',
   })

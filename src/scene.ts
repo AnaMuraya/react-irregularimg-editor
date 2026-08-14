@@ -98,10 +98,15 @@ export function buildSvg(
   const w = vw * scale
   const h = vh * scale
   const path = pointsToPath(points, scale)
+  // Unique per SVG: two exports inlined into the same document must not share a
+  // clip-path id, or the second mask silently wins for both.
+  const clipId = `irr-clip-${++clipSeq}`
 
   let inner = ''
   if (backgroundColor) {
-    inner += `<rect width="${w}" height="${h}" fill="${backgroundColor}"/>`
+    inner +=
+      `<rect width="${w}" height="${h}" ` +
+      `fill="${escapeAttr(backgroundColor)}"/>`
   }
   if (img && img.naturalWidth > 0) {
     const iw = img.naturalWidth
@@ -117,7 +122,7 @@ export function buildSvg(
       `scale(${round(t.scale)}) ` +
       `translate(${round(-baseW / 2)} ${round(-baseH / 2)})`
     inner +=
-      `<image href="${imageDataUrl}" x="0" y="0" ` +
+      `<image href="${escapeAttr(imageDataUrl)}" x="0" y="0" ` +
       `width="${round(baseW)}" height="${round(baseH)}" ` +
       `transform="${transform}" preserveAspectRatio="none"/>`
   }
@@ -125,10 +130,25 @@ export function buildSvg(
   return (
     `<svg xmlns="http://www.w3.org/2000/svg" ` +
     `width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">` +
-    `<defs><clipPath id="mask"><path d="${path}"/></clipPath></defs>` +
-    `<g clip-path="url(#mask)">${inner}</g>` +
+    `<defs><clipPath id="${clipId}"><path d="${path}"/></clipPath></defs>` +
+    `<g clip-path="url(#${clipId})">${inner}</g>` +
     `</svg>`
   )
+}
+
+let clipSeq = 0
+
+/**
+ * Escape a value for use inside a double-quoted XML attribute. `backgroundColor`
+ * is caller-supplied and could otherwise close the attribute and inject markup
+ * into the exported SVG.
+ */
+function escapeAttr(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
 }
 
 /** Full source image as a PNG data URL (used to embed inside the SVG). */
@@ -148,6 +168,11 @@ export function exportScene(
   exportScale: number
 ): Promise<ExportResult> {
   return new Promise((resolve, reject) => {
+    // Without a closed mask the export would be a silently blank image.
+    if (opts.points.length < 3) {
+      reject(new Error('Nothing to export: the mask needs at least 3 points'))
+      return
+    }
     const width = Math.round(opts.vw * exportScale)
     const height = Math.round(opts.vh * exportScale)
     const canvas = document.createElement('canvas')

@@ -54,6 +54,7 @@ export const IrregularImageEditor = forwardRef<
     backgroundColor,
     onChange,
     onExport,
+    onError,
     className,
     style,
     theme,
@@ -76,6 +77,7 @@ export const IrregularImageEditor = forwardRef<
     backgroundColor,
     onChange,
     onExport,
+    onError,
     initialMode,
     initialShape,
   })

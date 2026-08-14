@@ -43,4 +43,14 @@ describe('injectStyles', () => {
     expect(els).toHaveLength(1)
     expect(els[0].textContent).toBe(DEFAULT_STYLESHEET)
   })
+
+  it('re-injects if the style element is removed', () => {
+    // Regression: a module-level "already injected" flag meant the editor
+    // stayed unstyled forever once the element was gone (hot reload, a
+    // consumer clearing <head>).
+    injectStyles()
+    document.getElementById(STYLE_ELEMENT_ID)!.remove()
+    injectStyles()
+    expect(document.querySelectorAll(`#${STYLE_ELEMENT_ID}`)).toHaveLength(1)
+  })
 })

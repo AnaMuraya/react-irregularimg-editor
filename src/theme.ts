@@ -158,14 +158,15 @@ export const DEFAULT_STYLESHEET = `
   cursor: pointer;
   transition: background .15s ease, border-color .15s ease, color .15s ease, box-shadow .15s ease;
 }
-.irr-btn:hover { border-color: var(--irr-accent); }
+.irr-btn:hover:not(:disabled) { border-color: var(--irr-accent); }
 .irr-btn:focus-visible { outline: none; box-shadow: 0 0 0 3px color-mix(in srgb, var(--irr-accent) 35%, transparent); }
+.irr-btn:disabled { opacity: .45; cursor: not-allowed; filter: none; }
 .irr-btn--active {
   background: var(--irr-accent);
   border-color: var(--irr-accent);
   color: var(--irr-accent-fg);
 }
-.irr-btn--active:hover { filter: brightness(1.05); }
+.irr-btn--active:hover:not(:disabled) { filter: brightness(1.05); }
 .irr-btn--primary {
   margin-left: auto;
   background: var(--irr-accent);
@@ -173,7 +174,7 @@ export const DEFAULT_STYLESHEET = `
   color: var(--irr-accent-fg);
   font-weight: 600;
 }
-.irr-btn--primary:hover { filter: brightness(1.05); border-color: var(--irr-accent); }
+.irr-btn--primary:hover:not(:disabled) { filter: brightness(1.05); border-color: var(--irr-accent); }
 .irr-select {
   padding: 6px 10px;
   border: 1px solid var(--irr-border);
@@ -230,19 +231,18 @@ export const DEFAULT_STYLESHEET = `
 }
 `
 
-let injected = false
-
-/** Inject the default stylesheet once per document. SSR-safe (no-op on server). */
+/**
+ * Inject the default stylesheet once per document. SSR-safe (no-op on server).
+ *
+ * The check is against the DOM rather than a module-level flag, so the styles
+ * come back if the element is ever removed (hot reload, a portal teardown, a
+ * consumer clearing `<head>`) instead of leaving the editor unstyled.
+ */
 export function injectStyles(): void {
-  if (injected) return
   if (typeof document === 'undefined') return
-  if (document.getElementById(STYLE_ELEMENT_ID)) {
-    injected = true
-    return
-  }
+  if (document.getElementById(STYLE_ELEMENT_ID)) return
   const el = document.createElement('style')
   el.id = STYLE_ELEMENT_ID
   el.textContent = DEFAULT_STYLESHEET
   document.head.appendChild(el)
-  injected = true
 }

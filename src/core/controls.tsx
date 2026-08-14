@@ -10,12 +10,13 @@ type Part = ReturnType<typeof makeParts>
 export function ToolButton(props: {
   active?: boolean
   primary?: boolean
+  disabled?: boolean
   title?: string
   onClick: () => void
   part: Part
   children: React.ReactNode
 }) {
-  const { active, primary, title, onClick, part, children } = props
+  const { active, primary, disabled, title, onClick, part, children } = props
   const p = part('button', [
     active ? 'buttonActive' : undefined,
     primary ? 'primaryButton' : undefined,
@@ -25,6 +26,7 @@ export function ToolButton(props: {
       type="button"
       title={title}
       onClick={onClick}
+      disabled={disabled}
       aria-pressed={active === undefined ? undefined : active}
       {...p}
     >
@@ -95,17 +97,33 @@ export function ActionControls({
   part: Part
   downloadName?: string
 }) {
+  // Exporting an incomplete mask would hand back a blank image, so the two
+  // export actions stay disabled until the outline is closed. Failures (a
+  // tainted cross-origin canvas, say) go to `onError` rather than surfacing as
+  // an unhandled rejection.
+  const disabled = !engine.canExport
   return (
     <div {...part('group')}>
       <ToolButton onClick={engine.reset} part={part}>
         Reset
       </ToolButton>
-      <ToolButton onClick={() => void engine.runExport()} part={part}>
+      <ToolButton
+        disabled={disabled}
+        title={disabled ? 'Draw a mask with at least 3 points first' : undefined}
+        onClick={() => {
+          engine.runExport().catch(engine.notifyError)
+        }}
+        part={part}
+      >
         Export
       </ToolButton>
       <ToolButton
         primary
-        onClick={() => void engine.download(downloadName)}
+        disabled={disabled}
+        title={disabled ? 'Draw a mask with at least 3 points first' : undefined}
+        onClick={() => {
+          engine.download(downloadName).catch(engine.notifyError)
+        }}
         part={part}
       >
         Download PNG

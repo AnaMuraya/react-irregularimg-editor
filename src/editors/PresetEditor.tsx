@@ -36,6 +36,7 @@ export const PresetEditor = forwardRef<
     backgroundColor,
     onChange,
     onExport,
+    onError,
     className,
     style,
     theme,
@@ -56,6 +57,7 @@ export const PresetEditor = forwardRef<
     backgroundColor,
     onChange,
     onExport,
+    onError,
     initialMode: 'preset',
     initialShape: initialShape ?? shapes[0] ?? 'circle',
   })
