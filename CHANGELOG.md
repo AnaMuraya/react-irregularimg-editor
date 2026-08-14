@@ -6,6 +6,14 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+_Nothing yet._
+
+## [0.3.0] — 2026-08-14
+
+A correctness release. The headline fix is that `onChange` could hang the
+page; if you pass that prop, upgrading is worthwhile. Note the one behaviour
+change under **Changed** before you upgrade.
+
 ### Fixed
 
 - **`onChange` no longer causes an infinite render loop.** It sat in a `useEffect`
@@ -96,6 +104,7 @@ scaffold previously published as `0.1.1`).
 
 - Initial (unrelated) Create React App scaffold published under this name.
 
-[Unreleased]: https://github.com/AnaMuraya/react-irregularimg-editor/compare/v0.2.1...HEAD
+[Unreleased]: https://github.com/AnaMuraya/react-irregularimg-editor/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/AnaMuraya/react-irregularimg-editor/compare/v0.2.1...v0.3.0
 [0.2.1]: https://github.com/AnaMuraya/react-irregularimg-editor/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/AnaMuraya/react-irregularimg-editor/releases/tag/v0.2.0
